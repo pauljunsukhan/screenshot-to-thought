@@ -388,32 +388,51 @@ if !windowSizeOK {
   failures.append("window_too_small")
 }
 
-let sidebarLeft = min(max(minX + 80, 0), max(width - 1, 0))
-let sidebarRight = min(maxX - 8, minX + min(430, max(260, trimWidth / 2)))
 let topScanEnd = min(maxY, minY + 160)
 var topContentInset = topScanEnd - minY
 var topContentScore = 0.0
 
-if sidebarLeft < sidebarRight && minY < topScanEnd {
+func topContentCandidate(xStart rawXStart: Int, xEnd rawXEnd: Int) -> (inset: Int, score: Double)? {
+  let xStart = min(max(rawXStart, minX), maxX)
+  let xEnd = min(max(rawXEnd, minX), maxX)
+  guard xStart + 8 < xEnd, minY < topScanEnd else {
+    return nil
+  }
+
+  var bestScore = 0.0
   for y in minY...topScanEnd {
-    var previous = luma(x: sidebarLeft, y: y)
-    var total = 0.0
-    var samples = 0
-    stride(from: sidebarLeft + 4, through: sidebarRight, by: 4).forEach { x in
+    var previous = luma(x: xStart, y: y)
+    var rowMax = 0.0
+    stride(from: xStart + 4, through: xEnd, by: 4).forEach { x in
       let current = luma(x: x, y: y)
-      total += abs(current - previous)
+      rowMax = max(rowMax, abs(current - previous))
       previous = current
-      samples += 1
     }
-    let score = samples > 0 ? total / Double(samples) : 0.0
-    if score > topContentScore {
-      topContentScore = score
+    if rowMax > bestScore {
+      bestScore = rowMax
     }
-    if score > 0.010 {
-      topContentInset = y - minY
-      break
+    if rowMax > 0.035 {
+      return (y - minY, rowMax)
     }
   }
+  return (topScanEnd - minY, bestScore)
+}
+
+let topContentZones = [
+  (minX + 80, min(maxX - 8, minX + min(430, max(260, trimWidth / 2)))),
+  (minX + Int(Double(trimWidth) * 0.42), maxX - 80),
+  (max(minX + 80, maxX - 360), maxX - 40)
+]
+
+let topCandidates = topContentZones.compactMap { topContentCandidate(xStart: $0.0, xEnd: $0.1) }
+if let bestCandidate = topCandidates.min(by: { left, right in
+  if left.inset == right.inset {
+    return left.score > right.score
+  }
+  return left.inset < right.inset
+}) {
+  topContentInset = bestCandidate.inset
+  topContentScore = topCandidates.map(\.score).max() ?? bestCandidate.score
 }
 
 let topForeheadOK = topContentInset <= foreheadLimit

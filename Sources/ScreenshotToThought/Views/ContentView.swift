@@ -511,11 +511,11 @@ private struct FeedDetailView: View {
   }
 
   private var detailActionRowReserve: CGFloat {
-    40
+    36
   }
 
   private var detailTopLift: CGFloat {
-    -24
+    -48
   }
 }
 

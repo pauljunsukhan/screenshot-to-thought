@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+dist/
+.DS_Store
+.codex/
+.devspace/
+.playwright-mcp/

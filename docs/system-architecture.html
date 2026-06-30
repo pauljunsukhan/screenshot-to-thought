@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screenshot to Thought Architecture</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: Canvas;
+      --text: CanvasText;
+      --muted: color-mix(in srgb, CanvasText 58%, Canvas);
+      --line: color-mix(in srgb, CanvasText 16%, Canvas);
+      --panel: color-mix(in srgb, CanvasText 5%, Canvas);
+      --accent: #3457d5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    main {
+      width: min(1080px, 100%);
+      margin: 0 auto;
+      padding: 34px 24px 64px;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: 0; }
+    h2 { margin: 28px 0 10px; font-size: 18px; letter-spacing: 0; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 22px 0;
+    }
+    .node, .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      padding: 14px;
+    }
+    .node strong { display: block; margin-bottom: 4px; }
+    ul { margin: 0; padding-left: 18px; }
+    li { margin: 7px 0; }
+    a { color: var(--accent); text-decoration-thickness: 1px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: var(--text);
+    }
+    @media (max-width: 760px) {
+      .flow { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Screenshot to Thought Architecture</h1>
+    <p>Photos ingestion stays narrow and sandboxed. The agent worker is the powerful process that watches the local queue, learns from feedback, calls Codex or Claude Code with image inputs, logs every run, and writes decisions back to the feed.</p>
+
+    <section class="flow" aria-label="System flow">
+      <div class="node">
+        <strong>1. Photos app surface</strong>
+        <span>Photos permission, screenshot fetch, thumbnail write, OCR for links only.</span>
+      </div>
+      <div class="node">
+        <strong>2. Local queue</strong>
+        <span>Pending image jobs include image path, provider preference, and editable taste profile.</span>
+      </div>
+      <div class="node">
+        <strong>3. Feedback learning</strong>
+        <span>Upvotes and downvotes are saved as an audit log; the worker rewrites the taste profile from unapplied corrections.</span>
+      </div>
+      <div class="node">
+        <strong>4. Continuous worker</strong>
+        <span>Watches forever, processes batches of up to 10, and selects Codex or Claude Code.</span>
+      </div>
+      <div class="node">
+        <strong>5. Feed and timeline</strong>
+        <span>Completed decisions and user corrections move into Screenshots of Thought, Other, or failed states.</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Code Links</h2>
+      <ul>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/PhotoScreenshotIngestor.swift:13">Photos screenshot scan</a> - fetches recent Photos screenshots.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/PhotoScreenshotIngestor.swift:78">Feed item creation</a> - writes thumbnails and marks new items pending.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/ThoughtClassificationQueue.swift:68">Queue enqueue</a> - creates pending agent jobs from feed items.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/ThoughtFeedbackStore.swift:1">Feedback store</a> - append-only user correction log.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/ThoughtPromptLearningStore.swift:1">Prompt learning state</a> - tracks feedback events already applied to the taste profile.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Services/ThoughtAgentPrompt.swift:3">Agent prompt</a> - the image-first taste-profile prompt.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:101">Worker watch loop</a> - continuous batch processing.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:139">Prompt learning loop</a> - turns unapplied feedback images into a new taste-profile revision.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:173">Per-job processing</a> - logs, runs agent, updates feed, moves job files.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:370">Provider detection</a> - finds Codex and Claude Code.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:426">Agent invocation</a> - calls Codex or Claude Code with image input.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotThoughtWorker/main.swift:513">Agent run log</a> - appends JSONL started/completed/failed entries.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThoughtCore/Stores/AppModel.swift:62">App reload and queue sync</a> - app keeps pending jobs in sync.</li>
+        <li><a href="vscode://file/Users/paulhan/dev/screenshot-to-thought/Sources/ScreenshotToThought/Views/ContentView.swift:29">Main app UI</a> - status, thought, pending, and other sections.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Runtime Files</h2>
+      <ul>
+        <li>Feed: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/feed.json</code></li>
+        <li>Settings: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/thought-settings.json</code></li>
+        <li>Feedback events: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/thought-feedback-events.jsonl</code></li>
+        <li>Prompt learning state: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/thought-prompt-learning-state.json</code></li>
+        <li>Queue: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/thought-classification/pending</code></li>
+        <li>Agent run log: <code>~/Library/Containers/com.hapticasensorics.ScreenshotToThought.dev/Data/Library/Application Support/ScreenshotToThought/thought-agent-runs.jsonl</code></li>
+        <li>Worker stdout: <code>~/Library/Logs/ScreenshotToThought/thought-worker.out.log</code></li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Commands</h2>
+      <ul>
+        <li><code>./script/start_thought_worker.sh</code> - start continuous worker, batch size 10.</li>
+        <li><code>./script/stop_thought_worker.sh</code> - stop background worker.</li>
+        <li><code>./script/run_thought_worker.sh --probe</code> - show provider and queue status.</li>
+        <li><code>./script/show_agent_log.sh 20</code> - show latest agent inputs and decisions.</li>
+        <li><code>./script/check_thought_system.sh --run-count 3</code> - closed-loop verification that pending drains and completed grows.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

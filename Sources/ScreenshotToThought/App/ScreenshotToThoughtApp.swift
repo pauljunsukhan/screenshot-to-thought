@@ -39,17 +39,24 @@ struct ScreenshotToThoughtApp: App {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   func applicationDidFinishLaunching(_ notification: Notification) {
+    let arguments = CommandLine.arguments.dropFirst()
+    applyValidationLaunchArguments(arguments)
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
-    handleCommandLineArguments()
+    handleCommandLineArguments(arguments)
   }
 
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     false
   }
 
-  private func handleCommandLineArguments() {
-    let arguments = CommandLine.arguments.dropFirst()
+  private func applyValidationLaunchArguments(_ arguments: ArraySlice<String>) {
+    if arguments.contains("--visual-validation-dark-mode") {
+      NSApp.appearance = NSAppearance(named: .darkAqua)
+    }
+  }
+
+  private func handleCommandLineArguments(_ arguments: ArraySlice<String>) {
     if let probeFile = value(after: "--photos-probe-file", in: arguments) {
       writePhotosProbe(to: probeFile, request: false)
     } else if let probeFile = value(after: "--request-photos-probe-file", in: arguments) {

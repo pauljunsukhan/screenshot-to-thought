@@ -15,7 +15,13 @@ struct DetailTextColumn: View {
   }
 
   var body: some View {
-    VStack(alignment: .trailing, spacing: DetailTextMetrics.actionToReaderSpacing) {
+    ZStack(alignment: .topTrailing) {
+      DetailReaderView(html: content.html)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.top, DetailTextMetrics.readerTopInset)
+        .padding(.leading, DetailTextMetrics.readerLeadingInset)
+        .padding(.trailing, DetailTextMetrics.readerTrailingInset)
+
       DetailActionBar(
         copyText: content.copyText,
         item: item,
@@ -24,21 +30,22 @@ struct DetailTextColumn: View {
         onDownvote: onDownvote,
         onUpvote: onUpvote
       )
+      .padding(.top, DetailTextMetrics.actionTopInset)
       .padding(.trailing, DetailTextMetrics.actionTrailingInset)
-
-      DetailReaderView(html: content.html)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.leading, DetailTextMetrics.readerLeadingInset)
-        .padding(.trailing, DetailTextMetrics.readerTrailingInset)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }
 
 private enum DetailTextMetrics {
-  static let actionSpacing: CGFloat = 8
-  static let actionToReaderSpacing: CGFloat = 8
-  static let actionTrailingInset: CGFloat = 12
+  static let actionSpacing: CGFloat = 10
+  static let actionTopInset: CGFloat = 18
+  static let actionTrailingInset: CGFloat = 28
+  static let actionButtonWidth: CGFloat = 40
+  static let actionButtonHeight: CGFloat = 28
+  static let actionButtonCornerRadius: CGFloat = 8
+  static let actionIconSize: CGFloat = 15
+  static let readerTopInset: CGFloat = 36
   static let readerLeadingInset: CGFloat = 20
   static let readerTrailingInset: CGFloat = 24
 }
@@ -64,7 +71,6 @@ private struct DetailActionBar: View {
       )
     }
     .fixedSize()
-    .frame(maxWidth: .infinity, alignment: .trailing)
   }
 }
 
@@ -75,7 +81,7 @@ private struct CopyTextButton: View {
     Button(action: copyText) {
       Image(systemName: "doc.on.doc")
     }
-    .buttonStyle(.bordered)
+    .buttonStyle(DetailChromeIconButtonStyle())
     .accessibilityLabel("Copy text")
     .help("Copy date, title, link, and text")
   }
@@ -99,7 +105,7 @@ private struct FeedbackControls: View {
         Button(action: onDownvote) {
           Image(systemName: isDownvoted ? "hand.thumbsdown.fill" : "hand.thumbsdown")
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(DetailChromeIconButtonStyle())
         .disabled(isDownvoted)
         .accessibilityLabel(isDownvoted ? "Moved to Other" : "Move to Other")
         .help(isDownvoted ? "Moved to Other" : "Move to Other")
@@ -107,12 +113,36 @@ private struct FeedbackControls: View {
         Button(action: onUpvote) {
           Image(systemName: isUpvoted ? "hand.thumbsup.fill" : "hand.thumbsup")
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(DetailChromeIconButtonStyle())
         .disabled(isUpvoted)
         .accessibilityLabel(isUpvoted ? "Moved to Thought" : "Move to Thought")
         .help(isUpvoted ? "Moved to Thought" : "Move to Thought")
       }
     }
+  }
+}
+
+private struct DetailChromeIconButtonStyle: ButtonStyle {
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: DetailTextMetrics.actionIconSize, weight: .regular))
+      .symbolRenderingMode(.hierarchical)
+      .foregroundStyle(isEnabled ? Color.primary : Color.secondary)
+      .frame(
+        width: DetailTextMetrics.actionButtonWidth,
+        height: DetailTextMetrics.actionButtonHeight
+      )
+      .background(.quaternary, in: RoundedRectangle(cornerRadius: DetailTextMetrics.actionButtonCornerRadius))
+      .overlay {
+        if configuration.isPressed {
+          RoundedRectangle(cornerRadius: DetailTextMetrics.actionButtonCornerRadius)
+            .fill(Color.primary.opacity(0.06))
+        }
+      }
+      .opacity(isEnabled ? 1 : 0.55)
+      .contentShape(RoundedRectangle(cornerRadius: DetailTextMetrics.actionButtonCornerRadius))
   }
 }
 

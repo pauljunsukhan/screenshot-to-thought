@@ -12,7 +12,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
   public var state: SourceResolutionState
   public var url: URL?
   public var title: String?
-  public var cleanText: String?
+  public var visibleText: String?
+  public var resolvedText: String?
   public var semanticHTML: String?
   public var sourceLabel: String?
   public var searchQueries: [String]
@@ -22,11 +23,18 @@ public struct SourceResolution: Codable, Equatable, Sendable {
   public var resolvedAt: Date?
   public var version: Int
 
+  public var cleanText: String? {
+    get { resolvedText }
+    set { resolvedText = newValue }
+  }
+
   public init(
     state: SourceResolutionState,
     url: URL? = nil,
     title: String? = nil,
     cleanText: String? = nil,
+    visibleText: String? = nil,
+    resolvedText: String? = nil,
     semanticHTML: String? = nil,
     sourceLabel: String? = nil,
     searchQueries: [String] = [],
@@ -39,7 +47,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
     self.state = state
     self.url = url
     self.title = title
-    self.cleanText = cleanText
+    self.visibleText = visibleText
+    self.resolvedText = resolvedText ?? cleanText
     self.semanticHTML = semanticHTML
     self.sourceLabel = sourceLabel
     self.searchQueries = searchQueries
@@ -62,6 +71,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
     url: URL?,
     title: String?,
     cleanText: String?,
+    visibleText: String? = nil,
+    resolvedText: String? = nil,
     semanticHTML: String?,
     sourceLabel: String? = nil,
     searchQueries: [String] = [],
@@ -74,6 +85,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
       url: url,
       title: title,
       cleanText: cleanText,
+      visibleText: visibleText,
+      resolvedText: resolvedText,
       semanticHTML: semanticHTML,
       sourceLabel: sourceLabel,
       searchQueries: searchQueries,
@@ -98,6 +111,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
     case url
     case title
     case cleanText
+    case visibleText
+    case resolvedText
     case semanticHTML
     case sourceLabel
     case searchQueries
@@ -113,7 +128,9 @@ public struct SourceResolution: Codable, Equatable, Sendable {
     state = try container.decodeIfPresent(SourceResolutionState.self, forKey: .state) ?? .pending
     url = try container.decodeIfPresent(URL.self, forKey: .url)
     title = try container.decodeIfPresent(String.self, forKey: .title)
-    cleanText = try container.decodeIfPresent(String.self, forKey: .cleanText)
+    visibleText = try container.decodeIfPresent(String.self, forKey: .visibleText)
+    resolvedText = try container.decodeIfPresent(String.self, forKey: .resolvedText)
+      ?? container.decodeIfPresent(String.self, forKey: .cleanText)
     semanticHTML = try container.decodeIfPresent(String.self, forKey: .semanticHTML)
     sourceLabel = try container.decodeIfPresent(String.self, forKey: .sourceLabel)
     searchQueries = try container.decodeIfPresent([String].self, forKey: .searchQueries) ?? []
@@ -129,7 +146,8 @@ public struct SourceResolution: Codable, Equatable, Sendable {
     try container.encode(state, forKey: .state)
     try container.encodeIfPresent(url, forKey: .url)
     try container.encodeIfPresent(title, forKey: .title)
-    try container.encodeIfPresent(cleanText, forKey: .cleanText)
+    try container.encodeIfPresent(visibleText, forKey: .visibleText)
+    try container.encodeIfPresent(resolvedText, forKey: .resolvedText)
     try container.encodeIfPresent(semanticHTML, forKey: .semanticHTML)
     try container.encodeIfPresent(sourceLabel, forKey: .sourceLabel)
     try container.encode(searchQueries, forKey: .searchQueries)

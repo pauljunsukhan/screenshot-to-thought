@@ -42,6 +42,70 @@ final class FeedDisplayPolicyTests: XCTestCase {
     )
   }
 
+  func testDoesNotDisplayRedditCommentsPageWithoutPostIDAsExactURL() throws {
+    let item = FeedItem(
+      id: "reddit-comments-page",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .reddit,
+      url: try XCTUnwrap(URL(string: "https://www.reddit.com/r/swift/comments")),
+      title: "Useful thread",
+      summary: "",
+      extractedText: "r/swift Useful thread Poster 412 comments",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
+  }
+
+  func testDoesNotDisplayRedditCommentsSortPageAsExactURL() throws {
+    let item = FeedItem(
+      id: "reddit-comments-sort",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .reddit,
+      url: try XCTUnwrap(URL(string: "https://www.reddit.com/r/swift/comments/new")),
+      title: "Useful thread",
+      summary: "",
+      extractedText: "r/swift Useful thread Poster 412 comments",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
+  }
+
+  func testDisplaysRedditShortlinkAsExactPostURL() throws {
+    let item = FeedItem(
+      id: "reddit-shortlink",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .reddit,
+      url: try XCTUnwrap(URL(string: "https://redd.it/abc123")),
+      title: "Useful thread",
+      summary: "",
+      extractedText: "",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertEqual(FeedDisplayPolicy.displayURL(for: item)?.absoluteString, "https://redd.it/abc123")
+  }
+
+  func testDoesNotDisplayRedditUserProfilePageAsExactURL() throws {
+    let item = FeedItem(
+      id: "reddit-user-profile",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .reddit,
+      url: try XCTUnwrap(URL(string: "https://www.reddit.com/user/example/comments")),
+      title: "Useful thread",
+      summary: "",
+      extractedText: "u/example Useful thread",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
+  }
+
   func testDoesNotDisplayGenericXProfileAsExactURL() throws {
     let item = FeedItem(
       id: "x-profile",
@@ -83,6 +147,44 @@ final class FeedDisplayPolicyTests: XCTestCase {
     XCTAssertEqual(FeedDisplayPolicy.effectiveSource(for: item), .reddit)
     XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
     XCTAssertEqual(FeedDisplayPolicy.displayTitle(for: item), "Reddit - Anthropic Coding Question")
+  }
+
+  func testDisplayBodyTextPrefersResolvedSourceTextAndFallsBackToVisibleText() {
+    let resolvedItem = FeedItem(
+      id: "resolved-body",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .web,
+      url: nil,
+      title: "Resolved",
+      summary: "Summary text",
+      extractedText: "Raw OCR",
+      thumbnailFilename: nil,
+      sourceResolution: .completed(
+        url: nil,
+        title: "Resolved",
+        cleanText: nil,
+        visibleText: "Visible OCR viewport",
+        resolvedText: "Full resolved source body",
+        semanticHTML: nil,
+        reason: "Full source fetched.",
+        provider: .codex
+      )
+    )
+    let ocrOnlyItem = FeedItem(
+      id: "ocr-body",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .web,
+      url: nil,
+      title: "OCR",
+      summary: "Summary text",
+      extractedText: "Raw OCR",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertEqual(FeedDisplayPolicy.displayBodyText(for: resolvedItem), "Full resolved source body")
+    XCTAssertEqual(FeedDisplayPolicy.displayBodyText(for: ocrOnlyItem), "Raw OCR")
   }
 
   func testCleansRedundantRedditPostTitlePrefix() {
@@ -137,6 +239,57 @@ final class FeedDisplayPolicyTests: XCTestCase {
     )
 
     XCTAssertEqual(FeedDisplayPolicy.displayURL(for: item)?.absoluteString, "https://x.com/sama/status/123")
+  }
+
+  func testDoesNotDisplayXStatusPathWithoutIDAsExactURL() throws {
+    let item = FeedItem(
+      id: "x-status-missing-id",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .x,
+      url: try XCTUnwrap(URL(string: "https://x.com/sama/status")),
+      title: "Agents are getting better",
+      summary: "",
+      extractedText: "@sama Agents are getting better",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
+  }
+
+  func testDoesNotDisplayXProfileSubpageAsExactURL() throws {
+    let item = FeedItem(
+      id: "x-profile-subpage",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .x,
+      url: try XCTUnwrap(URL(string: "https://x.com/sama/with_replies")),
+      title: "Agents are getting better",
+      summary: "",
+      extractedText: "@sama Agents are getting better",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertNil(FeedDisplayPolicy.displayURL(for: item))
+  }
+
+  func testDisplaysTwitterStatusesURLWithID() throws {
+    let item = FeedItem(
+      id: "twitter-statuses",
+      capturedAt: Date(timeIntervalSince1970: 1),
+      assetLocalIdentifier: nil,
+      source: .x,
+      url: try XCTUnwrap(URL(string: "https://twitter.com/sama/statuses/123")),
+      title: "Agents are getting better",
+      summary: "",
+      extractedText: "",
+      thumbnailFilename: nil
+    )
+
+    XCTAssertEqual(
+      FeedDisplayPolicy.displayURL(for: item)?.absoluteString,
+      "https://twitter.com/sama/statuses/123"
+    )
   }
 
   func testDoesNotDisplayImplausibleOCRURLs() throws {

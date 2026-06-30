@@ -33,6 +33,19 @@ public struct FeedItem: Codable, Equatable, Identifiable, Sendable {
     !isHidden && thoughtClassification.state == .completed && sourceResolution.needsResolution
   }
 
+  public var visibleText: String {
+    let resolvedVisibleText = sourceResolution.visibleText?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let resolvedVisibleText, !resolvedVisibleText.isEmpty {
+      return resolvedVisibleText
+    }
+    return extractedText
+  }
+
+  public var resolvedSourceText: String? {
+    let text = sourceResolution.resolvedText?.trimmingCharacters(in: .whitespacesAndNewlines)
+    return text?.isEmpty == false ? text : nil
+  }
+
   public init(
     id: String,
     createdAt: Date = Date(),

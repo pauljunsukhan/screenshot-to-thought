@@ -33,4 +33,49 @@ final class SourceResolutionVersionTests: XCTestCase {
 
     XCTAssertFalse(currentResolution.needsResolution)
   }
+
+  func testLegacyCleanTextDecodesAsResolvedSourceText() throws {
+    let json = """
+    {
+      "state": "completed",
+      "title": "Useful thread",
+      "cleanText": "Legacy full source text.",
+      "reason": "Stored before resolvedText existed.",
+      "version": \(SourceResolution.currentVersion)
+    }
+    """
+
+    let resolution = try JSONDecoder().decode(SourceResolution.self, from: Data(json.utf8))
+
+    XCTAssertEqual(resolution.resolvedText, "Legacy full source text.")
+    XCTAssertEqual(resolution.cleanText, "Legacy full source text.")
+    XCTAssertNil(resolution.visibleText)
+    XCTAssertFalse(resolution.needsResolution)
+  }
+
+  func testCurrentEncodingStoresVisibleAndResolvedTextSeparately() throws {
+    let resolution = SourceResolution.completed(
+      url: nil,
+      title: "Useful thread",
+      cleanText: nil,
+      visibleText: "Only the screenshot viewport.",
+      resolvedText: "Full source post body.",
+      semanticHTML: "<article><p>Full source post body.</p></article>",
+      sourceLabel: "Reddit",
+      reason: "Full linked source fetched.",
+      provider: .codex
+    )
+
+    let data = try JSONEncoder().encode(resolution)
+    let json = try XCTUnwrap(String(data: data, encoding: .utf8))
+    let decoded = try JSONDecoder().decode(SourceResolution.self, from: data)
+
+    XCTAssertTrue(json.contains("\"visibleText\""))
+    XCTAssertTrue(json.contains("\"resolvedText\""))
+    XCTAssertFalse(json.contains("\"cleanText\""))
+    XCTAssertEqual(decoded.visibleText, "Only the screenshot viewport.")
+    XCTAssertEqual(decoded.resolvedText, "Full source post body.")
+    XCTAssertEqual(decoded.cleanText, "Full source post body.")
+    XCTAssertFalse(decoded.needsResolution)
+  }
 }

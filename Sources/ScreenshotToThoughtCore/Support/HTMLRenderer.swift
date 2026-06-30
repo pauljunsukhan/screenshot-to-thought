@@ -216,7 +216,7 @@ public enum HTMLRenderer {
         <h3>\(escape(FeedDisplayPolicy.displayTitle(for: item)))</h3>
         <p>\(escape(item.summary))</p>
         \(link)
-        <pre>\(escape(item.extractedText))</pre>
+        <pre>\(escape(FeedDisplayPolicy.displayBodyText(for: item)))</pre>
       </section>
     </article>
     """

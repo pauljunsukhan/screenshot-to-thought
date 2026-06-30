@@ -34,7 +34,8 @@ public enum FeedDisplayPolicy {
       for: [
         item.sourceResolution.sourceLabel,
         item.sourceResolution.title,
-        item.sourceResolution.cleanText,
+        item.sourceResolution.resolvedText,
+        item.sourceResolution.visibleText,
         item.summary,
         item.extractedText
       ]
@@ -98,9 +99,9 @@ public enum FeedDisplayPolicy {
 
     switch source {
     case .reddit:
-      return isGenericRedditPath(components)
+      return isGenericRedditURL(url, pathComponents: components)
     case .x:
-      return isGenericXPath(components)
+      return isGenericXURL(pathComponents: components)
     case .web, .none:
       return false
     }
@@ -125,13 +126,31 @@ public enum FeedDisplayPolicy {
       displayURL(for: item)?.absoluteString,
       effectiveSource(for: item).label,
       item.thoughtClassification.category.label,
-      item.sourceResolution.cleanText,
+      resolvedSourceText(for: item),
       item.summary,
-      item.extractedText
+      visibleText(for: item)
     ]
     .compactMap { $0 }
     .joined(separator: "\n")
     .lowercased()
+  }
+
+  public static func resolvedSourceText(for item: FeedItem) -> String? {
+    item.resolvedSourceText
+  }
+
+  public static func visibleText(for item: FeedItem) -> String {
+    item.visibleText
+  }
+
+  public static func displayBodyText(for item: FeedItem) -> String {
+    [
+      resolvedSourceText(for: item),
+      visibleText(for: item),
+      item.summary.trimmingCharacters(in: .whitespacesAndNewlines)
+    ]
+    .compactMap { $0 }
+    .first(where: { !$0.isEmpty }) ?? ""
   }
 
   private static func prefixedTitle(source: LinkSource, title: String, capturedAt: Date) -> String {
@@ -220,29 +239,42 @@ public enum FeedDisplayPolicy {
     }
   }
 
-  private static func isGenericRedditPath(_ components: [String]) -> Bool {
-    guard !components.isEmpty else { return true }
-    if components.count == 1, components[0].hasPrefix("r") || components[0].hasPrefix("u") {
-      return true
+  private static func isGenericRedditURL(_ url: URL, pathComponents: [String]) -> Bool {
+    guard !pathComponents.isEmpty else { return true }
+    let host = url.host?.lowercased() ?? ""
+    if host == "redd.it" || host.hasSuffix(".redd.it") {
+      return pathComponents.count != 1 || !isLikelyRedditPostIdentifier(pathComponents[0])
     }
-    if components.count == 2, components[0] == "r" || components[0] == "u" || components[0] == "user" {
-      return true
-    }
-    if components.count >= 4, components[0] == "r", components[2] == "comments" {
+    if pathComponents.count >= 4,
+       pathComponents[0] == "r",
+       pathComponents[2] == "comments",
+       isLikelyRedditPostIdentifier(pathComponents[3]) {
       return false
     }
-    if components.count >= 2, components[0] == "comments" {
+    if pathComponents.count >= 2,
+       pathComponents[0] == "comments",
+       isLikelyRedditPostIdentifier(pathComponents[1]) {
       return false
     }
-    return components.count <= 2
+    return true
   }
 
-  private static func isGenericXPath(_ components: [String]) -> Bool {
-    guard !components.isEmpty else { return true }
-    if components.count >= 3, components[1] == "status" || components[1] == "statuses" {
-      return false
+  private static func isGenericXURL(pathComponents: [String]) -> Bool {
+    guard pathComponents.count >= 3 else { return true }
+    guard pathComponents[1] == "status" || pathComponents[1] == "statuses" else {
+      return true
     }
-    return components.count <= 1
+    return !isLikelyXStatusIdentifier(pathComponents[2])
+  }
+
+  private static func isLikelyRedditPostIdentifier(_ value: String) -> Bool {
+    value.count >= 5 && value.allSatisfy { character in
+      character.isLetter || character.isNumber
+    }
+  }
+
+  private static func isLikelyXStatusIdentifier(_ value: String) -> Bool {
+    !value.isEmpty && value.allSatisfy(\.isNumber)
   }
 
   private static func shortDateTime(_ date: Date) -> String {

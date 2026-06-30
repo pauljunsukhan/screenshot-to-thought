@@ -80,8 +80,7 @@ public actor PhotoScreenshotIngestor {
     }
 
     let text = (try? OCRService.recognizeText(in: cgImage)) ?? ""
-    let links = LinkExtractor.links(in: text)
-    let bestLink = links.first
+    let bestLink = LinkExtractor.bestLink(in: text)
     let source = LinkExtractor.source(for: text, bestLink: bestLink)
     let id = StableID.make(asset.localIdentifier)
     let thumbnailFilename = "\(id).jpg"

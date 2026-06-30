@@ -50,6 +50,16 @@ public enum LinkExtractor {
     return .none
   }
 
+  public static func bestLink(in text: String) -> DetectedLink? {
+    let candidates = links(in: text)
+    let exactSocialLink = candidates.first { link in
+      (link.source == .reddit || link.source == .x) && FeedDisplayPolicy.exactURL(from: link.url) != nil
+    }
+    return exactSocialLink
+      ?? candidates.first(where: { FeedDisplayPolicy.exactURL(from: $0.url) != nil })
+      ?? candidates.first
+  }
+
   private static func append(
     url: URL,
     rawText: String,

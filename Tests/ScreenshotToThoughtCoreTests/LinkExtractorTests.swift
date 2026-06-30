@@ -38,6 +38,37 @@ final class LinkExtractorTests: XCTestCase {
     XCTAssertEqual(links.first?.source, .x)
   }
 
+  func testBestLinkPrefersExactSocialPostOverEarlierGenericProfile() {
+    let text = """
+    @sama
+    https://x.com/sama
+    Saved post: https://x.com/sama/status/123
+    """
+
+    let bestLink = LinkExtractor.bestLink(in: text)
+
+    XCTAssertEqual(bestLink?.url.absoluteString, "https://x.com/sama/status/123")
+  }
+
+  func testBestLinkPrefersExactSocialPostOverEarlierWebLink() {
+    let text = """
+    Article link: https://example.com/reference
+    Post permalink: https://x.com/sama/status/123
+    """
+
+    let bestLink = LinkExtractor.bestLink(in: text)
+
+    XCTAssertEqual(bestLink?.url.absoluteString, "https://x.com/sama/status/123")
+  }
+
+  func testBestLinkFallsBackToGenericSocialURLWhenNoExactPostExists() {
+    let text = "Profile visible at https://www.reddit.com/r/swift"
+
+    let bestLink = LinkExtractor.bestLink(in: text)
+
+    XCTAssertEqual(bestLink?.url.absoluteString, "https://www.reddit.com/r/swift")
+  }
+
   func testIgnoresImplausibleOCRURLs() {
     let text = "Rating 4.9***** and comments 5.1K should not become URLs."
 

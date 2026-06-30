@@ -73,7 +73,7 @@ struct ContentView: View {
     .background(ScrollbarHider())
     .overlay(alignment: .top) {
       WindowChromeDoubleClickRegion()
-        .frame(height: 54)
+        .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
     }
     .sheet(isPresented: $isShowingThoughtSettings) {
       ThoughtSettingsView(

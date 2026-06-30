@@ -15,6 +15,10 @@ final class DoubleClickTitlebarView: NSView {
     static let excludedTrailingWidth: CGFloat = 180
   }
 
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+  }
+
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard let event = window?.currentEvent ?? NSApp.currentEvent,
           event.type == .leftMouseDown,

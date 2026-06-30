@@ -41,6 +41,36 @@ final class DetailReaderDocumentTests: XCTestCase {
     XCTAssertFalse(content.copyText.contains("Move to"))
   }
 
+  func testContentPrefersResolvedTextOverVisibleScreenshotText() throws {
+    let item = FeedItem(
+      id: "resolved-over-visible",
+      capturedAt: Date(timeIntervalSince1970: 1_701_234_567),
+      assetLocalIdentifier: nil,
+      source: .reddit,
+      url: try XCTUnwrap(URL(string: "https://reddit.com/r/example/comments/abc123/post")),
+      title: "Reddit - Resolved Post",
+      summary: "Screenshot summary",
+      extractedText: "Raw OCR",
+      thumbnailFilename: nil,
+      sourceResolution: .completed(
+        url: try XCTUnwrap(URL(string: "https://reddit.com/r/example/comments/abc123/post")),
+        title: "Resolved Post",
+        cleanText: nil,
+        visibleText: "Only the visible screenshot viewport.",
+        resolvedText: "The complete post text from the source page.",
+        semanticHTML: nil,
+        reason: "Resolved",
+        provider: .codex
+      )
+    )
+
+    let content = DetailReaderContent(item: item)
+
+    XCTAssertEqual(content.title, "Resolved Post")
+    XCTAssertEqual(content.bodyText, "The complete post text from the source page.")
+    XCTAssertFalse(content.copyText.contains("Only the visible screenshot viewport."))
+  }
+
   func testContentFallsBackToPlainTextFromSemanticHTML() throws {
     let item = FeedItem(
       id: "semantic",

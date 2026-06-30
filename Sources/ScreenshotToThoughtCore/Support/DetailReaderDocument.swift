@@ -102,17 +102,12 @@ public struct DetailReaderContent: Equatable, Sendable {
   }
 
   private static func bestBodyText(for item: FeedItem, titleCandidates: [String]) -> String {
-    let sourceTextCandidates: [String?]
-    if item.sourceResolution.state == .completed {
-      sourceTextCandidates = [
-        item.sourceResolution.cleanText,
-        item.sourceResolution.semanticHTML.map(DetailReaderDocument.plainText)
-      ]
-    } else {
-      sourceTextCandidates = []
-    }
-
-    return (sourceTextCandidates + [item.summary, item.extractedText])
+    [
+      FeedDisplayPolicy.resolvedSourceText(for: item),
+      item.sourceResolution.semanticHTML.map(DetailReaderDocument.plainText),
+      FeedDisplayPolicy.visibleText(for: item),
+      item.summary
+    ]
       .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
       .map { DetailReaderDocument.removingLeadingDuplicateTitle(from: $0, titleCandidates: titleCandidates) }
       .first(where: { !$0.isEmpty }) ?? ""

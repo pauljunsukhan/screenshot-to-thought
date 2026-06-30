@@ -61,7 +61,11 @@ struct ContentView: View {
     NavigationSplitView {
       sidebarContent
         .navigationTitle("")
-        .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 390)
+        .navigationSplitViewColumnWidth(
+          min: SidebarLayoutMetrics.columnMinWidth,
+          ideal: SidebarLayoutMetrics.columnIdealWidth,
+          max: SidebarLayoutMetrics.columnMaxWidth
+        )
     }
     detail: {
       detailContent
@@ -92,46 +96,37 @@ struct ContentView: View {
   }
 
   private var sidebarContent: some View {
-    VStack(spacing: 0) {
-      SidebarControls(searchText: $searchText)
-
-      ScrollView(.vertical, showsIndicators: false) {
-        LazyVStack(alignment: .leading, spacing: 2) {
-          if !starredItems.isEmpty {
-            SidebarSectionHeader(title: "Starred Links")
-            ForEach(starredItems) { item in
-              sidebarRow(for: item, placement: .starred)
-                .id("\(item.id)-starred")
-                .transition(.move(edge: .top).combined(with: .opacity))
-            }
-          }
-
-          if browseSections.isEmpty && starredItems.isEmpty {
-            EmptySidebarPlaceholder(title: "No matches", systemImage: "photo.on.rectangle")
-              .padding(.horizontal, 12)
-              .padding(.vertical, 10)
-          }
-
-          ForEach(browseSections) { section in
-            SidebarSectionHeader(title: section.title)
-            ForEach(section.items) { item in
-              sidebarRow(for: item, placement: .chronological)
-                .id("\(item.id)-chronological")
-                .transition(.opacity.combined(with: .scale(scale: 0.98)))
-            }
-          }
+    FeedSidebarView(
+      searchText: $searchText,
+      filter: $browseFilter,
+      selectedItemID: selectedItem?.id,
+      starredItems: starredItems,
+      sections: browseSections,
+      listAnimation: listAnimation,
+      currentItem: { item in
+        model.items.first(where: { $0.id == item.id }) ?? item
+      },
+      thumbnailURL: { item in
+        model.thumbnailURL(for: item)
+      },
+      onSelect: { item in
+        selectedItemID = item.id
+      },
+      onToggleStar: { item in
+        toggleStar(item)
+      },
+      onOpenInPhotos: { item in
+        model.openInPhotos(item)
+      },
+      onHide: { item in
+        moveOutOfCurrentList {
+          await model.hide(item)
         }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
-      }
-      .animation(listAnimation, value: starredItems.count)
-      .animation(listAnimation, value: chronologicalItems.count)
-
-      Divider()
-      SidebarFooter(filter: $browseFilter) {
+      },
+      onOpenSettings: {
         isShowingThoughtSettings = true
       }
-    }
+    )
   }
 
   @ViewBuilder
@@ -158,61 +153,6 @@ struct ContentView: View {
       )
     } else {
       EmptyFeedView()
-    }
-  }
-
-  private enum SidebarRowPlacement {
-    case starred
-    case chronological
-  }
-
-  private func sidebarRow(for item: FeedItem, placement: SidebarRowPlacement) -> some View {
-    let currentItem = model.items.first(where: { $0.id == item.id }) ?? item
-    let isCurrentPlacement = placement == (currentItem.isStarred ? .starred : .chronological)
-    let isSelected = selectedItem?.id == currentItem.id && isCurrentPlacement
-    return
-      FeedSidebarRow(
-        item: currentItem,
-        thumbnailURL: model.thumbnailURL(for: currentItem),
-        onSelect: {
-          selectedItemID = currentItem.id
-        },
-        onToggleStar: {
-          toggleStar(currentItem)
-        }
-      )
-      .padding(.horizontal, 8)
-      .padding(.vertical, 3)
-      .contentShape(Rectangle())
-    .background {
-      if isSelected {
-        RoundedRectangle(cornerRadius: 8)
-          .fill(Color.accentColor.opacity(0.14))
-      }
-    }
-    .clipShape(RoundedRectangle(cornerRadius: 8))
-    .contextMenu {
-      Button {
-        toggleStar(currentItem)
-      } label: {
-        Label(currentItem.isStarred ? "Unstar" : "Star", systemImage: currentItem.isStarred ? "star.slash" : "star")
-      }
-
-      if currentItem.assetLocalIdentifier != nil {
-        Button {
-          model.openInPhotos(currentItem)
-        } label: {
-          Label("Show in Photos", systemImage: "photo")
-        }
-      }
-
-      Button(role: .destructive) {
-        moveOutOfCurrentList {
-          await model.hide(currentItem)
-        }
-      } label: {
-        Label("Hide", systemImage: "eye.slash")
-      }
     }
   }
 
@@ -261,181 +201,6 @@ private struct ScrollbarHider: NSViewRepresentable {
       scrollView.scrollerStyle = .overlay
     }
     view.subviews.forEach { hideScrollbars(in: $0) }
-  }
-}
-
-private struct SidebarSectionHeader: View {
-  var title: String
-
-  var body: some View {
-    Text(title)
-      .font(.caption.weight(.semibold))
-      .foregroundStyle(.secondary)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 4)
-      .padding(.top, 12)
-      .padding(.bottom, 4)
-  }
-}
-
-private struct SidebarControls: View {
-  @Binding var searchText: String
-
-  var body: some View {
-    SidebarSearchField(text: $searchText)
-    .padding(.horizontal, 12)
-    .padding(.top, 10)
-    .padding(.bottom, 8)
-  }
-}
-
-private struct SidebarSearchField: View {
-  @Binding var text: String
-
-  var body: some View {
-    HStack(spacing: 7) {
-      Image(systemName: "magnifyingglass")
-        .font(.caption)
-        .foregroundStyle(.secondary)
-
-      TextField("Search", text: $text)
-        .textFieldStyle(.plain)
-
-      if !text.isEmpty {
-        Button {
-          text = ""
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-            .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.plain)
-        .help("Clear")
-      }
-    }
-    .padding(.horizontal, 9)
-    .padding(.vertical, 6)
-    .background(.quaternary, in: RoundedRectangle(cornerRadius: 7))
-  }
-}
-
-private enum BrowseFilter: String, CaseIterable, Identifiable {
-  case thought
-  case all
-  case other
-
-  var id: String { rawValue }
-
-  var label: String {
-    switch self {
-    case .thought:
-      return "Thought"
-    case .all:
-      return "All"
-    case .other:
-      return "Other"
-    }
-  }
-
-  func includes(_ item: FeedItem) -> Bool {
-    switch self {
-    case .thought:
-      return item.isScreenshotOfThought
-    case .all:
-      return true
-    case .other:
-      return !item.isScreenshotOfThought && !item.isPendingThoughtReview
-    }
-  }
-}
-
-private struct FeedDateSection: Identifiable {
-  var id: String
-  var title: String
-  var items: [FeedItem]
-}
-
-private enum FeedDateGrouper {
-  static func sections(for items: [FeedItem], calendar: Calendar = .current) -> [FeedDateSection] {
-    let grouped = Dictionary(grouping: items) { item in
-      calendar.startOfDay(for: item.capturedAt)
-    }
-    return grouped.keys
-      .sorted(by: >)
-      .map { day in
-        FeedDateSection(
-          id: String(day.timeIntervalSince1970),
-          title: title(for: day, calendar: calendar),
-          items: grouped[day, default: []].sorted { $0.capturedAt > $1.capturedAt }
-        )
-      }
-  }
-
-  private static func title(for day: Date, calendar: Calendar) -> String {
-    if calendar.isDateInToday(day) {
-      return "Today"
-    }
-    if calendar.isDateInYesterday(day) {
-      return "Yesterday"
-    }
-
-    let formatter = DateFormatter()
-    formatter.calendar = calendar
-    formatter.dateStyle = .medium
-    formatter.timeStyle = .none
-    if calendar.component(.year, from: day) == calendar.component(.year, from: Date()) {
-      formatter.setLocalizedDateFormatFromTemplate("EEEE MMM d")
-    }
-    return formatter.string(from: day)
-  }
-}
-
-private struct SidebarFooter: View {
-  @Binding var filter: BrowseFilter
-  var onOpenSettings: () -> Void
-
-  var body: some View {
-    HStack(spacing: 10) {
-      Button {
-        onOpenSettings()
-      } label: {
-        Image(systemName: "gearshape")
-          .font(.system(size: 14, weight: .medium))
-          .frame(width: 28, height: 28)
-      }
-      .buttonStyle(.plain)
-      .contentShape(Rectangle())
-      .accessibilityLabel("Settings")
-      .help("Settings")
-
-      Picker("Filter", selection: $filter) {
-        ForEach(BrowseFilter.allCases) { filter in
-          Text(filter.label).tag(filter)
-        }
-      }
-      .pickerStyle(.segmented)
-      .controlSize(.small)
-      .labelsHidden()
-      .frame(width: 210)
-
-      Spacer(minLength: 0)
-    }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 9)
-  }
-}
-
-private struct EmptySidebarPlaceholder: View {
-  var title: String
-  var systemImage: String
-
-  var body: some View {
-    Label {
-      Text(title)
-        .foregroundStyle(.secondary)
-    } icon: {
-      Image(systemName: systemImage)
-        .foregroundStyle(.secondary)
-    }
   }
 }
 
@@ -537,106 +302,6 @@ private struct AgentStatusRow: View {
       return .red
     }
     return pendingCount > 0 ? .orange : .green
-  }
-}
-
-private struct FeedSidebarRow: View {
-  var item: FeedItem
-  var thumbnailURL: URL?
-  var onSelect: () -> Void
-  var onToggleStar: () -> Void
-
-  var body: some View {
-    HStack(spacing: 10) {
-      SidebarThumbnailView(url: thumbnailURL)
-
-      VStack(alignment: .leading, spacing: 3) {
-        Text(FeedDisplayPolicy.displayTitle(for: item))
-          .font(.callout)
-          .lineLimit(1)
-        Text(subtitle)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-      }
-
-      Spacer(minLength: 0)
-
-      Button {
-        onToggleStar()
-      } label: {
-        Image(systemName: item.isStarred ? "star.fill" : "star")
-          .font(.caption)
-          .foregroundColor(item.isStarred ? .yellow : .secondary)
-          .scaleEffect(item.isStarred ? 1.12 : 1.0)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(item.isStarred ? "Unstar screenshot" : "Star screenshot")
-      .help(item.isStarred ? "Unstar" : "Star")
-      .animation(.spring(response: 0.24, dampingFraction: 0.7), value: item.isStarred)
-    }
-    .frame(height: 54)
-    .contentShape(Rectangle())
-    .onTapGesture(perform: onSelect)
-  }
-
-  private var subtitle: String {
-    let pieces = [
-      Self.timeFormatter.string(from: item.capturedAt),
-      FeedDisplayPolicy.effectiveSource(for: item).label,
-      categoryLabel
-    ].filter { !$0.isEmpty }
-    return pieces.joined(separator: " · ")
-  }
-
-  private var categoryLabel: String {
-    if item.isPendingThoughtReview {
-      return "Pending"
-    }
-    if item.isScreenshotOfThought {
-      return item.thoughtClassification.category.label
-    }
-    return "Other"
-  }
-
-  private static let timeFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.timeStyle = .short
-    formatter.dateStyle = .none
-    return formatter
-  }()
-}
-
-private struct SidebarThumbnailView: View {
-  var url: URL?
-  private let side: CGFloat = 44
-
-  var body: some View {
-    Group {
-      if let image {
-        Image(nsImage: image)
-          .resizable()
-          .aspectRatio(contentMode: .fill)
-      } else {
-        Rectangle()
-          .fill(.quaternary)
-          .overlay {
-            Image(systemName: "photo")
-              .foregroundStyle(.secondary)
-          }
-      }
-    }
-    .frame(width: side, height: side)
-    .clipped()
-    .clipShape(RoundedRectangle(cornerRadius: 5))
-    .overlay {
-      RoundedRectangle(cornerRadius: 5)
-        .stroke(.quaternary)
-    }
-  }
-
-  private var image: NSImage? {
-    CachedImageLoader.image(at: url)
   }
 }
 
@@ -1697,7 +1362,7 @@ private extension NSImage {
   }
 }
 
-private enum CachedImageLoader {
+enum CachedImageLoader {
   private static let cache = NSCache<NSURL, NSImage>()
 
   static func image(at url: URL?) -> NSImage? {

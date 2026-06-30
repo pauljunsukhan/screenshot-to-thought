@@ -18,6 +18,7 @@ final class SplitViewAutosaveProbe: NSView {
   private weak var observedSplitView: NSSplitView?
   private var resizeObserver: NSObjectProtocol?
   private var didApplySavedBalance = false
+  private var isApplyingProgrammaticBalance = false
 
   var name: NSSplitView.AutosaveName {
     didSet {
@@ -66,6 +67,8 @@ final class SplitViewAutosaveProbe: NSView {
       didApplySavedBalance = false
     }
     if splitView.autosaveName != name {
+      isApplyingProgrammaticBalance = true
+      defer { isApplyingProgrammaticBalance = false }
       splitView.autosaveName = name
     }
     applySavedBalanceIfPossible(to: splitView)
@@ -91,6 +94,7 @@ final class SplitViewAutosaveProbe: NSView {
       queue: .main
     ) { [weak self, weak splitView] _ in
       guard let self, let splitView else { return }
+      guard !self.isApplyingProgrammaticBalance else { return }
       if !self.didApplySavedBalance,
          UserDefaults.standard.object(forKey: self.balanceDefaultsKey) != nil {
         self.applySavedBalanceIfPossible(to: splitView)
@@ -111,6 +115,7 @@ final class SplitViewAutosaveProbe: NSView {
 
   private func applySavedBalanceIfPossible(to splitView: NSSplitView) {
     guard !didApplySavedBalance,
+          !isApplyingProgrammaticBalance,
           splitView.subviews.count >= 2,
           splitView.bounds.width > 0,
           let savedBalance = UserDefaults.standard.object(forKey: balanceDefaultsKey) as? Double else {
@@ -119,8 +124,10 @@ final class SplitViewAutosaveProbe: NSView {
 
     let availableWidth = max(splitView.bounds.width - splitView.dividerThickness, 1)
     let balance = min(max(savedBalance, 0.18), 0.82)
-    splitView.setPosition(availableWidth * balance, ofDividerAt: 0)
     didApplySavedBalance = true
+    isApplyingProgrammaticBalance = true
+    defer { isApplyingProgrammaticBalance = false }
+    splitView.setPosition(availableWidth * balance, ofDividerAt: 0)
   }
 
   private func storeBalance(from splitView: NSSplitView) {

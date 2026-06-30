@@ -23,7 +23,10 @@ public final class AppModel: ObservableObject {
   private let maintenance: StorageMaintenance
   private var didStart = false
   private var autoScanTask: Task<Void, Never>?
+  private var liveFeedRefreshTask: Task<Void, Never>?
   private var photoChangeObserver: PhotoLibraryChangeObserver?
+  private var lastSeenFeedModificationDate: Date?
+  private var isReloadingItems = false
 
   public init(store: FeedStore = FeedStore(), serverPort: UInt16 = 4777) {
     let thoughtQueue = ThoughtClassificationQueue(appSupportDirectory: store.appSupportDirectory)
@@ -38,6 +41,7 @@ public final class AppModel: ObservableObject {
 
   deinit {
     autoScanTask?.cancel()
+    liveFeedRefreshTask?.cancel()
     if let photoChangeObserver {
       PHPhotoLibrary.shared().unregisterChangeObserver(photoChangeObserver)
     }
@@ -59,6 +63,7 @@ public final class AppModel: ObservableObject {
     refreshWorkerStatus()
     refreshPermissions()
     startAutoScan()
+    startLiveFeedRefresh()
 
     if permissions.photos.state.isReady {
       startPhotoChangeObserver()
@@ -67,6 +72,13 @@ public final class AppModel: ObservableObject {
   }
 
   public func reloadItems() async {
+    guard !isReloadingItems else { return }
+    isReloadingItems = true
+    defer {
+      isReloadingItems = false
+      lastSeenFeedModificationDate = feedModificationDate()
+    }
+
     do {
       var loadedItems = try await store.loadItems()
       let latestFeedbackActions = try await feedbackStore.latestActionsByItemID()
@@ -88,6 +100,24 @@ public final class AppModel: ObservableObject {
     } catch {
       scanMessage = "Could not load feed: \(error.localizedDescription)"
     }
+  }
+
+  func refreshItemsIfFeedChanged() async {
+    refreshWorkerStatus()
+    guard let currentModificationDate = feedModificationDate() else {
+      lastSeenFeedModificationDate = nil
+      return
+    }
+
+    guard let lastSeenFeedModificationDate else {
+      await reloadItems()
+      return
+    }
+
+    guard currentModificationDate != lastSeenFeedModificationDate else {
+      return
+    }
+    await reloadItems()
   }
 
   public func loadThoughtSettings() {
@@ -314,6 +344,16 @@ public final class AppModel: ObservableObject {
     }
   }
 
+  private func startLiveFeedRefresh() {
+    guard liveFeedRefreshTask == nil else { return }
+    liveFeedRefreshTask = Task { @MainActor [weak self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1))
+        await self?.refreshItemsIfFeedChanged()
+      }
+    }
+  }
+
   private func startPhotoChangeObserver() {
     guard photoChangeObserver == nil else { return }
     let observer = PhotoLibraryChangeObserver { [weak self] in
@@ -330,6 +370,11 @@ public final class AppModel: ObservableObject {
       .split(separator: "/")
       .first
       .map(String.init)
+  }
+
+  private func feedModificationDate() -> Date? {
+    let attributes = try? FileManager.default.attributesOfItem(atPath: store.feedFileURL.path)
+    return attributes?[.modificationDate] as? Date
   }
 
   private func applyFeedbackCorrections(

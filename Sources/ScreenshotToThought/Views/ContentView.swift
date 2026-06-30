@@ -479,6 +479,10 @@ private struct FeedDetailView: View {
             .frame(minWidth: 280, idealWidth: screenshotColumnWidth(for: geometry.size), maxWidth: .infinity)
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.top, detailActionRowReserve)
+            .background {
+              SplitViewAutosave(name: Self.detailSplitAutosaveName)
+                .frame(width: 0, height: 0)
+            }
 
           DetailTextColumn(
             item: item,
@@ -521,6 +525,10 @@ private struct FeedDetailView: View {
   private var detailTopLift: CGFloat {
     -48
   }
+
+  private static let detailSplitAutosaveName = NSSplitView.AutosaveName(
+    "ScreenshotToThought.DetailScreenshotTextSplit"
+  )
 }
 
 private struct ThoughtSettingsView: View {
